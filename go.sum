@@ -1,0 +1,4 @@
+github.com/FrostBreker/yfinance-api v1.0.0 h1:/gMbQBtfWZUaDZf0hdNoh9wlN9OzyZajGJia58XTlho=
+github.com/FrostBreker/yfinance-api v1.0.0/go.mod h1:bxo77IUs4A6KqoWPh8wsjUXuFyu0cNdXVQXnIl1Auho=
+github.com/mattn/go-sqlite3 v1.14.53 h1:mnTM0owzUMrKuLo+0w51NUiB0ir2Fo7kFXlPt/l3BGs=
+github.com/mattn/go-sqlite3 v1.14.53/go.mod h1:6JTjA44L93a0QCyJef5YvlPoKXntQPjzWv5gtm9sB6w=

@@ -1,0 +1,374 @@
+"use strict";
+
+const REFRESH_MS = 60_000;
+const RANGES = ["1d", "5d", "1mo", "3mo", "6mo", "1y", "5y"];
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const state = {
+  quotes: [],       // results from /api/quotes
+  selected: null,   // selected symbol
+  range: "1mo",
+};
+
+const $ = (sel) => document.querySelector(sel);
+
+function fmtNum(v, digits = 2) {
+  return v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+function fmtSigned(v, digits = 2) {
+  return (v > 0 ? "+" : "") + fmtNum(v, digits);
+}
+
+function fmtBig(v) {
+  if (!v) return "–";
+  return v.toLocaleString(undefined, { notation: "compact", maximumFractionDigits: 2 });
+}
+
+function dirClass(v) {
+  return v > 0 ? "up" : v < 0 ? "down" : "";
+}
+
+// api sends a request and returns the decoded JSON body (null for 204 No Content).
+async function api(method, url, body) {
+  const opts = { method };
+  if (body !== undefined) {
+    opts.headers = { "Content-Type": "application/json" };
+    opts.body = JSON.stringify(body);
+  }
+  const resp = await fetch(url, opts);
+  const data = resp.status === 204 ? null : await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error((data && data.error) || resp.statusText);
+  return data;
+}
+
+const getJSON = (url) => api("GET", url);
+
+// ---- ticker list ----
+
+async function loadQuotes() {
+  try {
+    state.quotes = await getJSON("/api/quotes");
+    $("#updated").textContent = "Updated " + new Date().toLocaleTimeString();
+  } catch (err) {
+    $("#updated").textContent = "Update failed: " + err.message;
+    return;
+  }
+  renderList();
+  syncSelection();
+}
+
+// syncSelection keeps the details pane pointing at a ticker that is still in
+// the list, falling back to the first one (or hiding the pane if there are none).
+function syncSelection() {
+  if (state.quotes.some((r) => r.symbol === state.selected)) {
+    renderDetailsHead();
+  } else if (state.quotes.length) {
+    select(state.quotes[0].symbol);
+  } else {
+    state.selected = null;
+    lastDrawn = null;
+    $("#details").hidden = true;
+  }
+}
+
+async function addTicker(ev) {
+  ev.preventDefault();
+  const input = $("#add-symbol");
+  const button = $("#add-form button");
+  const errBox = $("#add-error");
+  const symbol = input.value.trim();
+  if (!symbol) return;
+  errBox.hidden = true;
+  button.disabled = true;
+  try {
+    const result = await api("POST", "/api/portfolio", { symbol });
+    state.quotes.push(result);
+    input.value = "";
+    renderList();
+    select(result.symbol);
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.hidden = false;
+  } finally {
+    button.disabled = false;
+    input.focus();
+  }
+}
+
+async function removeTicker(symbol) {
+  try {
+    await api("DELETE", `/api/portfolio/${encodeURIComponent(symbol)}`);
+  } catch (err) {
+    $("#updated").textContent = `Failed to remove ${symbol}: ${err.message}`;
+    return;
+  }
+  state.quotes = state.quotes.filter((r) => r.symbol !== symbol);
+  renderList();
+  syncSelection();
+}
+
+function renderList() {
+  const tbody = $("#tickers tbody");
+  tbody.replaceChildren();
+  $("#empty").hidden = state.quotes.length > 0;
+  for (const r of state.quotes) {
+    const tr = document.createElement("tr");
+    tr.dataset.symbol = r.symbol;
+    tr.classList.toggle("selected", r.symbol === state.selected);
+    const cells = r.quote
+      ? [
+          [r.symbol, ""],
+          [r.quote.name, "name"],
+          [fmtNum(r.quote.price), "num"],
+          [fmtSigned(r.quote.change), "num " + dirClass(r.quote.change)],
+          [fmtSigned(r.quote.changePct) + "%", "num " + dirClass(r.quote.change)],
+        ]
+      : [[r.symbol, ""], [r.error, "error"], ["", ""], ["", ""], ["", ""]];
+    for (const [text, cls] of cells) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      td.className = cls;
+      if (cls === "name") td.title = text;
+      tr.append(td);
+    }
+    const td = document.createElement("td");
+    td.className = "remove";
+    const btn = document.createElement("button");
+    btn.textContent = "×";
+    btn.title = btn.ariaLabel = `Remove ${r.symbol}`;
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      removeTicker(r.symbol);
+    });
+    td.append(btn);
+    tr.append(td);
+    tr.addEventListener("click", () => select(r.symbol));
+    tbody.append(tr);
+  }
+}
+
+// ---- details pane ----
+
+function select(symbol) {
+  state.selected = symbol;
+  for (const tr of document.querySelectorAll("#tickers tbody tr")) {
+    tr.classList.toggle("selected", tr.dataset.symbol === symbol);
+  }
+  $("#details").hidden = false;
+  renderDetailsHead();
+  loadHistory();
+}
+
+function renderDetailsHead() {
+  const r = state.quotes.find((r) => r.symbol === state.selected);
+  const q = r && r.quote;
+  if (!q) {
+    $("#d-name").textContent = state.selected || "";
+    $("#d-sub").textContent = r ? r.error : "";
+    $("#d-price").textContent = "";
+    $("#d-change").textContent = "";
+    $("#d-stats").replaceChildren();
+    return;
+  }
+  $("#d-name").textContent = q.name;
+  $("#d-sub").textContent = [q.symbol, q.exchange, q.currency, q.marketState].filter(Boolean).join(" · ");
+  $("#d-price").textContent = fmtNum(q.price);
+  const ch = $("#d-change");
+  ch.textContent = `${fmtSigned(q.change)} (${fmtSigned(q.changePct)}%)`;
+  ch.className = dirClass(q.change);
+
+  const stats = [
+    ["Previous close", fmtNum(q.prevClose)],
+    ["Open", q.open ? fmtNum(q.open) : "–"],
+    ["Day low", q.dayLow ? fmtNum(q.dayLow) : "–"],
+    ["Day high", q.dayHigh ? fmtNum(q.dayHigh) : "–"],
+    ["Volume", fmtBig(q.volume)],
+  ];
+  if (q.marketCap) stats.push(["Market cap", fmtBig(q.marketCap)]);
+  stats.push(["Last trade", new Date(q.time).toLocaleString()]);
+  const dl = $("#d-stats");
+  dl.replaceChildren();
+  for (const [k, v] of stats) {
+    const div = document.createElement("div");
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = k;
+    dd.textContent = v;
+    div.append(dt, dd);
+    dl.append(div);
+  }
+}
+
+function renderRangeButtons() {
+  const box = $("#ranges");
+  for (const r of RANGES) {
+    const b = document.createElement("button");
+    b.textContent = r;
+    b.dataset.range = r;
+    b.addEventListener("click", () => {
+      state.range = r;
+      updateRangeButtons();
+      loadHistory();
+    });
+    box.append(b);
+  }
+  updateRangeButtons();
+}
+
+function updateRangeButtons() {
+  for (const b of document.querySelectorAll("#ranges button")) {
+    b.classList.toggle("active", b.dataset.range === state.range);
+  }
+}
+
+let historySeq = 0;
+
+async function loadHistory() {
+  const seq = ++historySeq;
+  const { selected: symbol, range } = state;
+  chartMessage("Loading…");
+  try {
+    const data = await getJSON(`/api/history/${encodeURIComponent(symbol)}?range=${range}`);
+    if (seq !== historySeq) return; // a newer request superseded this one
+    drawChart(data.prices, range);
+  } catch (err) {
+    if (seq === historySeq) chartMessage("Failed to load prices: " + err.message);
+  }
+}
+
+// ---- chart ----
+
+function chartMessage(text) {
+  const div = document.createElement("div");
+  div.className = "msg";
+  div.textContent = text;
+  $("#chart").replaceChildren(div);
+}
+
+function svgEl(name, attrs = {}) {
+  const el = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+// niceTicks returns about n round-numbered ticks covering [lo, hi].
+function niceTicks(lo, hi, n) {
+  const span = hi - lo || Math.abs(hi) || 1;
+  const raw = span / n;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+  const ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(v);
+  return ticks;
+}
+
+function fmtTime(t, range) {
+  const d = new Date(t);
+  if (range === "1d") return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (range === "5d") return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
+  if (range === "5y") return d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function drawChart(prices, range) {
+  const box = $("#chart");
+  if (!prices.length) {
+    chartMessage("No price data");
+    return;
+  }
+  const W = box.clientWidth, H = box.clientHeight;
+  const pad = { l: 8, r: 64, t: 8, b: 24 };
+  const closes = prices.map((p) => p.close);
+  let lo = Math.min(...closes), hi = Math.max(...closes);
+  const margin = (hi - lo) * 0.05 || hi * 0.01;
+  lo -= margin;
+  hi += margin;
+
+  // Points are evenly spaced by index so market closures don't leave gaps.
+  const x = (i) => pad.l + (prices.length === 1 ? 0 : (i / (prices.length - 1)) * (W - pad.l - pad.r));
+  const y = (v) => pad.t + ((hi - v) / (hi - lo)) * (H - pad.t - pad.b);
+
+  const up = closes[closes.length - 1] >= closes[0];
+  const color = getComputedStyle(document.documentElement).getPropertyValue(up ? "--up" : "--down");
+
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+
+  for (const v of niceTicks(lo, hi, 5)) {
+    svg.append(svgEl("line", { class: "grid", x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }));
+    const label = svgEl("text", { class: "axis", x: W - pad.r + 6, y: y(v) + 4 });
+    label.textContent = fmtNum(v, v >= 1000 ? 0 : 2);
+    svg.append(label);
+  }
+
+  const nLabels = Math.max(2, Math.floor((W - pad.l - pad.r) / 90));
+  const stepIdx = Math.max(1, Math.round((prices.length - 1) / (nLabels - 1)));
+  for (let i = 0; i < prices.length; i += stepIdx) {
+    const label = svgEl("text", {
+      class: "axis",
+      x: x(i),
+      y: H - 6,
+      "text-anchor": i === 0 ? "start" : "middle",
+    });
+    label.textContent = fmtTime(prices[i].time, range);
+    svg.append(label);
+  }
+
+  const pts = prices.map((p, i) => `${x(i).toFixed(1)},${y(p.close).toFixed(1)}`);
+  const base = H - pad.b;
+  svg.append(svgEl("path", {
+    class: "area",
+    fill: color,
+    d: `M${x(0)},${base} L${pts.join(" L")} L${x(prices.length - 1)},${base} Z`,
+  }));
+  svg.append(svgEl("path", { class: "line", stroke: color, d: "M" + pts.join(" L") }));
+
+  const cursor = svgEl("line", { class: "cursor", y1: pad.t, y2: base, visibility: "hidden" });
+  const dot = svgEl("circle", { r: 4, fill: color, visibility: "hidden" });
+  svg.append(cursor, dot);
+
+  const tip = document.createElement("div");
+  tip.id = "tooltip";
+  tip.hidden = true;
+
+  svg.addEventListener("mousemove", (ev) => {
+    const rect = svg.getBoundingClientRect();
+    const mx = ((ev.clientX - rect.left) / rect.width) * W;
+    const frac = (mx - pad.l) / (W - pad.l - pad.r);
+    const i = Math.min(prices.length - 1, Math.max(0, Math.round(frac * (prices.length - 1))));
+    const p = prices[i];
+    for (const el of [cursor, dot]) el.setAttribute("visibility", "visible");
+    cursor.setAttribute("x1", x(i));
+    cursor.setAttribute("x2", x(i));
+    dot.setAttribute("cx", x(i));
+    dot.setAttribute("cy", y(p.close));
+    const when = range === "1d" || range === "5d" ? new Date(p.time).toLocaleString() : new Date(p.time).toLocaleDateString();
+    tip.textContent = `${when}  ${fmtNum(p.close)}`;
+    tip.hidden = false;
+    const left = (x(i) / W) * rect.width;
+    tip.style.left = Math.min(left + 10, rect.width - tip.offsetWidth) + "px";
+    tip.style.top = "4px";
+  });
+  svg.addEventListener("mouseleave", () => {
+    for (const el of [cursor, dot]) el.setAttribute("visibility", "hidden");
+    tip.hidden = true;
+  });
+
+  box.replaceChildren(svg, tip);
+  box.dataset.range = range;
+  lastDrawn = { prices, range };
+}
+
+let lastDrawn = null;
+let resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => lastDrawn && drawChart(lastDrawn.prices, lastDrawn.range), 150);
+});
+
+// ---- start ----
+
+$("#add-form").addEventListener("submit", addTicker);
+renderRangeButtons();
+loadQuotes();
+setInterval(loadQuotes, REFRESH_MS);

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quotes</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Quotes</h1>
+    <span id="updated" class="muted"></span>
+  </header>
+  <main>
+    <section class="panel" id="list-panel">
+      <form id="add-form" autocomplete="off">
+        <input id="add-symbol" type="text" placeholder="Add ticker, e.g. AAPL, ^FTSE, EURUSD=X" aria-label="Ticker symbol" maxlength="20" required>
+        <button type="submit">Add</button>
+      </form>
+      <div id="add-error" class="error-msg" hidden></div>
+      <table id="tickers">
+        <thead>
+          <tr><th>Symbol</th><th>Name</th><th class="num">Price</th><th class="num">Change</th><th class="num">%</th><th><span class="sr-only">Remove</span></th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p id="empty" class="muted" hidden>No tickers yet. Add one above.</p>
+    </section>
+    <section class="panel" id="details" hidden>
+      <div class="details-head">
+        <div>
+          <h2 id="d-name"></h2>
+          <div id="d-sub" class="muted"></div>
+        </div>
+        <div class="details-price">
+          <div id="d-price"></div>
+          <div id="d-change"></div>
+        </div>
+      </div>
+      <div id="ranges" role="group" aria-label="Chart range"></div>
+      <div id="chart"></div>
+      <dl id="d-stats"></dl>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

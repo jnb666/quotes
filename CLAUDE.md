@@ -1,0 +1,52 @@
+# CLAUDE.md
+
+## Project overview
+
+Module `quotes` is a go package to retrieve market data from finance.yahoo.com. It provides a web based dashboard to monitor the status of a portfolio of tickers. This should provide a list of tickers with current price, change since last close and description. Selecting a given ticker opens the details pane with a chart of recent prices and additional information about the stock, index etc. The user will have the option to add or delete new tickers via the web interface.
+
+## Tech stack
+
+Use the standard go toolchain for the core logic. 
+- net/http module to provide the web server using REST + JSON endpoints to serve data
+- github.com/FrostBreker/yfinance-api module to fetch market data
+- plain Javascript and CSS for the web front end
+- SQLlite to store user preferences and cache downloaded data via github.com/mattn/go-sqlite3
+
+## Project organization
+
+Relative to the project root:
+- /       		: main quotes module and unit tests
+- /cmd/quotes	: web server main app
+- /assets 		: static files (HTML, JS etc.)
+
+## Architecture
+
+- `quotes.go`: `GetQuote` and `GetHistory` wrap the yfinance library and return the package's own `Quote` / `Price` types. `Ranges` maps each supported chart range to its sample interval.
+- `store.go`: `Store` keeps the portfolio in SQLite (`portfolio` table, ordered by `position`).
+  - Schema changes are appended to `migrations`; `PRAGMA user_version` records how many have been applied. Never edit an existing migration.
+  - A new database is seeded with `DefaultTickers` (`^GSPC`) in the first migration, so a portfolio the user empties stays empty.
+  - `NormalizeSymbol` upper-cases symbols and rejects characters Yahoo never uses.
+- `server.go`: `NewServer(store)` is an `http.Handler` serving the JSON API and the front end:
+  - `GET /api/quotes` returns current quotes for all portfolio tickers; a failed ticker gets an `error` field instead of failing the whole response.
+  - `GET /api/history/{symbol}?range=R` returns prices for chart range `R` (default `1mo`). It only accepts tickers in the portfolio.
+  - `GET /api/portfolio` lists the symbols. `POST /api/portfolio` with `{"symbol":"AAPL"}` adds one, after checking that Yahoo returns a quote for it, and responds with that quote. `DELETE /api/portfolio/{symbol}` removes one.
+  - `Server.Quote` and `Server.History` default to `GetQuote` / `GetHistory`. Tests swap in fakes (see `newTestServer` in `server_test.go`) so the API can be tested offline.
+- `/assets` is embedded into the binary with `//go:embed`, so asset changes need a rebuild. The front end is a single page in `assets/app.js`, and the chart is hand-drawn SVG (no JS libraries).
+- `cmd/quotes`: flags `-addr` (default `localhost:8080`) and `-db` (default `quotes.db` in the current directory). Caching downloaded data in SQLite is not implemented yet.
+- `github.com/mattn/go-sqlite3` uses cgo, so building needs a C compiler.
+
+Library quirks:
+- The yfinance client shares cookie/crumb state without locking, so every call goes through `yahooMu`. Don't call the library directly.
+- `FetchHistoricalData` returns a map keyed by local-time date strings. `GetHistory` parses the keys back into `time.Time`, drops points with no close (e.g. the current partial bar) and sorts by time.
+
+## Commands
+
+- Build: `go install ./...`
+- Test all: `go test` (tests hit the live Yahoo Finance API; use `go test -short` to skip network tests)
+- Single test: `go test -run '^TestName$'`
+- Vet: `staticcheck ./...`
+- Format: `gofmt -w .`
+
+## Development process
+
+This is just an initial draft for the app. If more info is needed then ask the user to clarify before proceeding. Keep this file up to data with the current spec as you go.
