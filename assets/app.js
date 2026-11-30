@@ -8,6 +8,7 @@ const state = {
   quotes: [],       // results from /api/quotes
   selected: null,   // selected symbol
   range: "1mo",
+  view: "chart",    // "chart" or "table"
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -68,6 +69,7 @@ function syncSelection() {
   } else {
     state.selected = null;
     lastDrawn = null;
+    historySeq++;
     $("#details").hidden = true;
   }
 }
@@ -329,19 +331,88 @@ function updateRangeButtons() {
   }
 }
 
+function setView(view) {
+  state.view = view;
+  for (const b of document.querySelectorAll("#views button")) {
+    b.classList.toggle("active", b.dataset.view === view);
+  }
+  $("#chart").hidden = view !== "chart";
+  $("#ohlc").hidden = view !== "table";
+  $("#csv-link").hidden = view !== "table";
+  if (view !== "chart") lastDrawn = null;
+  if (state.selected) loadHistory();
+}
+
 let historySeq = 0;
 
+// loadHistory fetches prices for the selected ticker and range and shows
+// them in the current view: the chart, or the table of daily prices.
 async function loadHistory() {
   const seq = ++historySeq;
-  const { selected: symbol, range } = state;
-  chartMessage("Loading…");
-  try {
-    const data = await getJSON(`/api/history/${encodeURIComponent(symbol)}?range=${range}`);
-    if (seq !== historySeq) return; // a newer request superseded this one
-    drawChart(data.prices, range);
-  } catch (err) {
-    if (seq === historySeq) chartMessage("Failed to load prices: " + err.message);
+  const { selected: symbol, range, view } = state;
+  const sym = encodeURIComponent(symbol);
+  const show = view === "table" ? tableMessage : chartMessage;
+  if (view === "table") {
+    const link = $("#csv-link");
+    link.href = `/api/daily/${sym}?range=${range}&format=csv`;
+    link.download = `${symbol}-${range}.csv`;
   }
+  show("Loading…");
+  try {
+    const url = view === "table" ? `/api/daily/${sym}?range=${range}` : `/api/history/${sym}?range=${range}`;
+    const data = await getJSON(url);
+    if (seq !== historySeq) return; // a newer request superseded this one
+    if (view === "table") drawTable(data.prices);
+    else drawChart(data.prices, range);
+  } catch (err) {
+    if (seq === historySeq) show("Failed to load prices: " + err.message);
+  }
+}
+
+// ---- daily price table ----
+
+function tableMessage(text) {
+  const div = document.createElement("div");
+  div.className = "msg";
+  div.textContent = text;
+  $("#ohlc").replaceChildren(div);
+}
+
+function drawTable(prices) {
+  if (!prices.length) {
+    tableMessage("No price data");
+    return;
+  }
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  for (const [text, cls] of [["Date", ""], ["Open", "num"], ["High", "num"], ["Low", "num"], ["Close", "num"], ["Change", "num"], ["Volume", "num"]]) {
+    const th = document.createElement("th");
+    th.textContent = text;
+    th.className = cls;
+    head.append(th);
+  }
+  const tbody = table.createTBody();
+  // Newest first; the change is from the previous day's close.
+  for (let i = prices.length - 1; i >= 0; i--) {
+    const p = prices[i];
+    const change = i > 0 ? p.close - prices[i - 1].close : null;
+    const tr = tbody.insertRow();
+    const cells = [
+      [new Date(p.time).toLocaleDateString(), ""],
+      [fmtNum(p.open), "num"],
+      [fmtNum(p.high), "num"],
+      [fmtNum(p.low), "num"],
+      [fmtNum(p.close), "num"],
+      [change === null ? "" : fmtSigned(change), "num " + dirClass(change)],
+      [p.volume ? fmtBig(p.volume) : "–", "num"],
+    ];
+    for (const [text, cls] of cells) {
+      const td = tr.insertCell();
+      td.textContent = text;
+      td.className = cls;
+    }
+  }
+  $("#ohlc").replaceChildren(table);
 }
 
 // ---- chart ----
@@ -481,5 +552,9 @@ $("#add-symbol").addEventListener("keydown", onSearchKey);
 $("#add-symbol").addEventListener("blur", hideSuggestions);
 $("#d-remove").addEventListener("click", () => state.selected && removeTicker(state.selected));
 renderRangeButtons();
+for (const b of document.querySelectorAll("#views button")) {
+  b.addEventListener("click", () => setView(b.dataset.view));
+}
+setView(state.view);
 loadQuotes();
 setInterval(loadQuotes, REFRESH_MS);

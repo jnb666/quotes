@@ -30,8 +30,14 @@ func newTestServer(t *testing.T) *Server {
 		}
 		return []SearchResult{{Symbol: strings.ToUpper(q), Name: q + " Inc.", Exchange: "NASDAQ", Type: "Equity"}}, nil
 	}
-	s.History = func(sym, rng string) ([]Price, error) {
+	s.History = func(sym, rng, interval string) ([]Price, error) {
 		t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		if interval == "1d" {
+			return []Price{
+				{Time: t0, Open: 99, High: 101.5, Low: 98, Close: 100, Volume: 1000},
+				{Time: t0.AddDate(0, 0, 1), Open: 100, High: 111, Low: 100, Close: 110, Volume: 2000},
+			}, nil
+		}
 		return []Price{{Time: t0, Close: 100}, {Time: t0.AddDate(0, 0, 1), Close: 110}}, nil
 	}
 	return s
@@ -89,6 +95,27 @@ func TestServerQuotesAndHistory(t *testing.T) {
 	checkResponse(t, request(t, s, "GET", "/api/history/"+gspc+"?range=5y", ""), http.StatusOK, `"close":110`)
 	checkResponse(t, request(t, s, "GET", "/api/history/"+gspc+"?range=2w", ""), http.StatusBadRequest, "unsupported range")
 	checkResponse(t, request(t, s, "GET", "/api/history/AAPL", ""), http.StatusNotFound, "unknown ticker")
+}
+
+func TestServerDaily(t *testing.T) {
+	s := newTestServer(t)
+
+	checkResponse(t, request(t, s, "GET", "/api/daily/"+gspc+"?range=3mo", ""), http.StatusOK, `"high":101.5`)
+	checkResponse(t, request(t, s, "GET", "/api/daily/"+gspc+"?range=2w", ""), http.StatusBadRequest, "unsupported range")
+	checkResponse(t, request(t, s, "GET", "/api/daily/"+gspc+"?format=xml", ""), http.StatusBadRequest, "unsupported format")
+	checkResponse(t, request(t, s, "GET", "/api/daily/AAPL?format=csv", ""), http.StatusNotFound, "unknown ticker")
+
+	w := request(t, s, "GET", "/api/daily/"+gspc+"?range=3mo&format=csv", "")
+	want := "Date,Open,High,Low,Close,Volume\n" +
+		"2026-01-01,99,101.5,98,100,1000\n" +
+		"2026-01-02,100,111,100,110,2000\n"
+	checkResponse(t, w, http.StatusOK, want)
+	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/csv") {
+		t.Errorf("Content-Type %q, want text/csv", ct)
+	}
+	if cd := w.Header().Get("Content-Disposition"); !strings.Contains(cd, "attachment") || !strings.Contains(cd, "^GSPC-3mo.csv") {
+		t.Errorf("Content-Disposition %q", cd)
+	}
 }
 
 func TestServerPortfolio(t *testing.T) {

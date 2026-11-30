@@ -107,10 +107,15 @@ var Ranges = map[string]string{
 
 // GetHistory fetches historical prices for symbol over the given range (a key
 // of Ranges), sorted by time. Points with no closing price are dropped.
-func GetHistory(symbol, rng string) ([]Price, error) {
-	interval, ok := Ranges[rng]
+// interval is the sample interval, e.g. "1d"; if empty the default for the
+// range from Ranges is used.
+func GetHistory(symbol, rng, interval string) ([]Price, error) {
+	def, ok := Ranges[rng]
 	if !ok {
 		return nil, fmt.Errorf("history %s: unsupported range %q", symbol, rng)
+	}
+	if interval == "" {
+		interval = def
 	}
 	yahooMu.Lock()
 	data, err := yfinance.NewTicker(symbol).FetchHistoricalData(rng, interval, "", "")

@@ -39,7 +39,7 @@ func TestGetQuote(t *testing.T) {
 func TestGetHistory(t *testing.T) {
 	skipNetwork(t)
 	for rng := range Ranges {
-		prices, err := GetHistory("^GSPC", rng)
+		prices, err := GetHistory("^GSPC", rng, "")
 		if err != nil {
 			t.Fatalf("range %s: %v", rng, err)
 		}
@@ -53,7 +53,7 @@ func TestGetHistory(t *testing.T) {
 		}
 		t.Logf("range %s: %d prices from %v to %v", rng, len(prices), prices[0].Time, prices[len(prices)-1].Time)
 	}
-	if _, err := GetHistory("^GSPC", "2w"); err == nil {
+	if _, err := GetHistory("^GSPC", "2w", ""); err == nil {
 		t.Error("expected error for unsupported range")
 	}
 }

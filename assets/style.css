@@ -155,8 +155,18 @@ td.error { color: var(--down); }
 .details-price { text-align: right; font-variant-numeric: tabular-nums; }
 #d-price { font-size: 24px; font-weight: 600; }
 
-#ranges { display: flex; gap: 4px; margin: 16px 0 8px; flex-wrap: wrap; }
-#ranges button {
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0 8px;
+}
+.toolbar-right { display: flex; align-items: center; gap: 12px; }
+#csv-link { color: var(--accent); font-size: 13px; }
+#ranges, #views { display: flex; gap: 4px; flex-wrap: wrap; }
+#ranges button, #views button {
   font: inherit;
   padding: 4px 10px;
   border: 1px solid var(--border);
@@ -165,7 +175,7 @@ td.error { color: var(--down); }
   color: var(--text);
   cursor: pointer;
 }
-#ranges button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+#ranges button.active, #views button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 #chart { position: relative; height: 320px; }
 #chart svg { width: 100%; height: 100%; display: block; }
@@ -186,6 +196,13 @@ td.error { color: var(--down); }
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+#ohlc { position: relative; height: 320px; overflow-y: auto; }
+#ohlc table { font-variant-numeric: tabular-nums; }
+#ohlc th, #ohlc td { padding: 4px 8px; }
+#ohlc thead th { position: sticky; top: 0; background: var(--panel); }
+#ohlc tbody tr { cursor: default; }
+#ohlc .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
 
 #d-stats {
   display: grid;

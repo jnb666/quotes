@@ -2,11 +2,14 @@ package quotes
 
 import (
 	"embed"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -18,6 +21,8 @@ var assets embed.FS
 //
 //	GET    /api/quotes                    current quotes for all portfolio tickers
 //	GET    /api/history/{symbol}?range=R  price history, R is a key of Ranges (default 1mo)
+//	GET    /api/daily/{symbol}?range=R    daily open/high/low/close/volume over range R;
+//	                                      add format=csv to download it as a CSV file
 //	GET    /api/portfolio                 list of portfolio symbols
 //	POST   /api/portfolio                 add a ticker: body {"symbol": "AAPL"}, returns its QuoteResult
 //	DELETE /api/portfolio/{symbol}        remove a ticker
@@ -29,7 +34,7 @@ type Server struct {
 	// Quote, History and Search fetch market data; they default to GetQuote,
 	// GetHistory and Search and can be replaced in tests.
 	Quote   func(symbol string) (Quote, error)
-	History func(symbol, rng string) ([]Price, error)
+	History func(symbol, rng, interval string) ([]Price, error)
 	Search  func(query string, max int) ([]SearchResult, error)
 }
 
@@ -49,6 +54,7 @@ func NewServer(store *Store) *Server {
 	s.mux.Handle("GET /", http.FileServerFS(static))
 	s.mux.HandleFunc("GET /api/quotes", s.handleQuotes)
 	s.mux.HandleFunc("GET /api/history/{symbol}", s.handleHistory)
+	s.mux.HandleFunc("GET /api/daily/{symbol}", s.handleDaily)
 	s.mux.HandleFunc("GET /api/portfolio", s.handlePortfolio)
 	s.mux.HandleFunc("POST /api/portfolio", s.handleAdd)
 	s.mux.HandleFunc("DELETE /api/portfolio/{symbol}", s.handleRemove)
@@ -92,25 +98,69 @@ func (s *Server) handleQuotes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
-	sym := r.PathValue("symbol")
-	if !s.inPortfolio(w, sym) {
+	sym, rng, prices, ok := s.history(w, r, "")
+	if ok {
+		writeJSON(w, http.StatusOK, map[string]any{"symbol": sym, "range": rng, "prices": prices})
+	}
+}
+
+func (s *Server) handleDaily(w http.ResponseWriter, r *http.Request) {
+	format := r.URL.Query().Get("format")
+	if format != "" && format != "json" && format != "csv" {
+		writeError(w, http.StatusBadRequest, "unsupported format: "+format)
 		return
 	}
-	rng := r.URL.Query().Get("range")
-	if rng == "" {
-		rng = "1mo"
-	}
-	if _, ok := Ranges[rng]; !ok {
-		writeError(w, http.StatusBadRequest, "unsupported range: "+rng)
+	sym, rng, prices, ok := s.history(w, r, "1d")
+	if !ok {
 		return
 	}
-	prices, err := s.History(sym, rng)
-	if err != nil {
-		slog.Error("get history", "symbol", sym, "range", rng, "err", err)
-		writeError(w, http.StatusBadGateway, err.Error())
+	if format == "csv" {
+		writeCSV(w, sym+"-"+rng+".csv", prices)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"symbol": sym, "range": rng, "prices": prices})
+}
+
+// history fetches prices for the symbol in the request path over the range in
+// its query (default 1mo) at the given interval ("" for the range's default).
+// On failure it writes an error response and returns ok false.
+func (s *Server) history(w http.ResponseWriter, r *http.Request, interval string) (sym, rng string, prices []Price, ok bool) {
+	sym = r.PathValue("symbol")
+	if !s.inPortfolio(w, sym) {
+		return
+	}
+	rng = r.URL.Query().Get("range")
+	if rng == "" {
+		rng = "1mo"
+	}
+	if _, valid := Ranges[rng]; !valid {
+		writeError(w, http.StatusBadRequest, "unsupported range: "+rng)
+		return
+	}
+	prices, err := s.History(sym, rng, interval)
+	if err != nil {
+		slog.Error("get history", "symbol", sym, "range", rng, "interval", interval, "err", err)
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	return sym, rng, prices, true
+}
+
+// writeCSV writes daily prices as a CSV attachment named filename.
+func writeCSV(w http.ResponseWriter, filename string, prices []Price) {
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
+	cw := csv.NewWriter(w)
+	cw.Write([]string{"Date", "Open", "High", "Low", "Close", "Volume"})
+	// Yahoo's prices are single precision; formatting as such avoids noise digits.
+	f := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 32) }
+	for _, p := range prices {
+		cw.Write([]string{p.Time.Format("2006-01-02"), f(p.Open), f(p.High), f(p.Low), f(p.Close), strconv.FormatInt(p.Volume, 10)})
+	}
+	cw.Flush()
+	if err := cw.Error(); err != nil {
+		slog.Error("write csv", "err", err)
+	}
 }
 
 func (s *Server) handlePortfolio(w http.ResponseWriter, r *http.Request) {

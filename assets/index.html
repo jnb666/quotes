@@ -42,8 +42,18 @@
           <button id="d-remove" type="button">Remove from list</button>
         </div>
       </div>
-      <div id="ranges" role="group" aria-label="Chart range"></div>
+      <div class="toolbar">
+        <div id="ranges" role="group" aria-label="Range"></div>
+        <div class="toolbar-right">
+          <a id="csv-link" href="#" download hidden>Download CSV</a>
+          <div id="views" role="group" aria-label="View">
+            <button type="button" data-view="chart">Chart</button>
+            <button type="button" data-view="table">Daily table</button>
+          </div>
+        </div>
+      </div>
       <div id="chart"></div>
+      <div id="ohlc" hidden></div>
       <dl id="d-stats"></dl>
     </section>
   </main>
