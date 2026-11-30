@@ -3,8 +3,12 @@
 package quotes
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -145,4 +149,66 @@ func GetHistory(symbol, rng string) ([]Price, error) {
 	}
 	sort.Slice(prices, func(i, j int) bool { return prices[i].Time.Before(prices[j].Time) })
 	return prices, nil
+}
+
+// SearchResult is a ticker matching a search query.
+type SearchResult struct {
+	Symbol   string `json:"symbol"`
+	Name     string `json:"name"`
+	Exchange string `json:"exchange"`
+	Type     string `json:"type"` // e.g. Equity, ETF, Index, Currency, Futures
+}
+
+// Search looks up tickers whose symbol or name matches query, returning at
+// most max results in Yahoo's order of relevance.
+func Search(query string, max int) ([]SearchResult, error) {
+	params := url.Values{}
+	params.Set("q", query)
+	params.Set("quotesCount", strconv.Itoa(max))
+	params.Set("newsCount", "0")
+	params.Set("listsCount", "0")
+	params.Set("enableFuzzyQuery", "false")
+
+	// The library has no search function, but its client handles the
+	// cookie / crumb that Yahoo requires.
+	yahooMu.Lock()
+	resp, err := yfinance.NewClient().Client.Get(yfinance.BaseUrl+"/v1/finance/search", params)
+	yahooMu.Unlock()
+	if err != nil {
+		return nil, fmt.Errorf("search %q: %w", query, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("search %q: %s", query, resp.Status)
+	}
+	var data struct {
+		Quotes []struct {
+			Symbol         string `json:"symbol"`
+			ShortName      string `json:"shortname"`
+			LongName       string `json:"longname"`
+			ExchDisp       string `json:"exchDisp"`
+			TypeDisp       string `json:"typeDisp"`
+			IsYahooFinance bool   `json:"isYahooFinance"`
+		} `json:"quotes"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+		return nil, fmt.Errorf("search %q: decode response: %w", query, err)
+	}
+	results := []SearchResult{}
+	for _, q := range data.Quotes {
+		// Skip entries without Yahoo Finance quote data, and any symbol we
+		// wouldn't accept into the portfolio.
+		if !q.IsYahooFinance {
+			continue
+		}
+		if _, err := NormalizeSymbol(q.Symbol); err != nil {
+			continue
+		}
+		name := q.LongName
+		if name == "" {
+			name = q.ShortName
+		}
+		results = append(results, SearchResult{Symbol: q.Symbol, Name: name, Exchange: q.ExchDisp, Type: q.TypeDisp})
+	}
+	return results, nil
 }

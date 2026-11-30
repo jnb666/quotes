@@ -12,8 +12,17 @@ import (
 
 func main() {
 	addr := flag.String("addr", "localhost:8080", "address to listen on")
-	dbPath := flag.String("db", "quotes.db", "SQLite database holding the portfolio")
+	dbPath := flag.String("db", "", "SQLite database holding the portfolio (default quotes/quotes.db in the user config dir)")
 	flag.Parse()
+
+	if *dbPath == "" {
+		path, err := quotes.DefaultDBPath()
+		if err != nil {
+			slog.Error("find config dir; use -db to set the database path", "err", err)
+			os.Exit(1)
+		}
+		*dbPath = path
+	}
 
 	store, err := quotes.OpenStore(*dbPath)
 	if err != nil {

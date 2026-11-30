@@ -24,6 +24,12 @@ func newTestServer(t *testing.T) *Server {
 		}
 		return Quote{Symbol: sym, Name: sym + " Inc.", Price: 110, PrevClose: 100, Change: 10, ChangePct: 10}, nil
 	}
+	s.Search = func(q string, max int) ([]SearchResult, error) {
+		if q == "fail" {
+			return nil, errors.New("search failed")
+		}
+		return []SearchResult{{Symbol: strings.ToUpper(q), Name: q + " Inc.", Exchange: "NASDAQ", Type: "Equity"}}, nil
+	}
 	s.History = func(sym, rng string) ([]Price, error) {
 		t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 		return []Price{{Time: t0, Close: 100}, {Time: t0.AddDate(0, 0, 1), Close: 110}}, nil
@@ -122,4 +128,13 @@ func TestServerPortfolio(t *testing.T) {
 	if got := portfolio(t, s); !slices.Equal(got, []string{"AAPL", "MSFT"}) {
 		t.Fatalf("portfolio after delete %q", got)
 	}
+}
+
+func TestServerSearch(t *testing.T) {
+	s := newTestServer(t)
+	checkResponse(t, request(t, s, "GET", "/api/search?q=apple", ""), http.StatusOK, `[{"symbol":"APPLE","name":"apple Inc.","exchange":"NASDAQ","type":"Equity"}]`)
+	checkResponse(t, request(t, s, "GET", "/api/search?q=+", ""), http.StatusOK, "[]")
+	checkResponse(t, request(t, s, "GET", "/api/search", ""), http.StatusOK, "[]")
+	checkResponse(t, request(t, s, "GET", "/api/search?q="+strings.Repeat("a", 51), ""), http.StatusBadRequest, "too long")
+	checkResponse(t, request(t, s, "GET", "/api/search?q=fail", ""), http.StatusBadGateway, "search failed")
 }

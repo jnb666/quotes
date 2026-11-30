@@ -4,7 +4,7 @@ A small web dashboard for keeping an eye on a portfolio of stocks, indices, curr
 
 - A list of your tickers with the current price and change since the last close, refreshed every minute
 - A details pane for the selected ticker with a price chart (1 day to 5 years) and the day's figures: open, high/low, volume, market cap
-- Add any symbol Yahoo Finance knows (e.g. `AAPL`, `^FTSE`, `EURUSD=X`, `GC=F`) and remove tickers from the dashboard
+- Add tickers by searching for a company, index or currency by name or symbol (e.g. `apple`, `ftse`, `EURUSD=X`), and remove them from the dashboard
 - The portfolio is saved in a local SQLite database
 - Follows the system light / dark theme
 
@@ -27,9 +27,9 @@ Then open http://localhost:8080. From a clone of this repository you can also ru
 | Flag    | Default          | Description                            |
 |---------|------------------|----------------------------------------|
 | `-addr` | `localhost:8080` | Address the web server listens on      |
-| `-db`   | `quotes.db`      | SQLite database holding the portfolio  |
+| `-db`   | `quotes/quotes.db` in the user config dir | SQLite database holding the portfolio |
 
-A new database starts with the S&P 500 (`^GSPC`).
+The user config dir is `~/.config` on Linux (or `$XDG_CONFIG_HOME`), `~/Library/Application Support` on macOS and `%AppData%` on Windows. A new database starts with the S&P 500 (`^GSPC`).
 
 ## API
 
@@ -42,6 +42,7 @@ The dashboard is a plain HTML/JavaScript page using these JSON endpoints:
 | `GET`    | `/api/portfolio`                  | List of portfolio symbols                                      |
 | `POST`   | `/api/portfolio`                  | Add a ticker, body `{"symbol": "AAPL"}`                        |
 | `DELETE` | `/api/portfolio/{symbol}`         | Remove a ticker                                                |
+| `GET`    | `/api/search?q=apple`             | Up to 8 tickers matching a name or symbol                      |
 
 Symbols in paths must be URL-encoded, e.g. `/api/history/%5EGSPC`.
 

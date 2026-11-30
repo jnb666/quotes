@@ -63,9 +63,38 @@ main {
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 #add-form { display: flex; gap: 8px; margin-bottom: 8px; }
+.combo { position: relative; flex: 1; min-width: 0; }
+#suggestions {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 2px);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(480px, 90vw);
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
+#suggestions li {
+  display: grid;
+  grid-template-columns: 7em 1fr;
+  gap: 2px 12px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+#suggestions li.active, #suggestions li:hover { background: var(--selected); }
+#suggestions .sym { font-weight: 600; }
+#suggestions .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#suggestions .meta { grid-column: 2; color: var(--muted); font-size: 12px; }
+#suggestions li.none { display: block; color: var(--muted); cursor: default; background: none; }
+
 #add-form input {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   font: inherit;
   padding: 6px 8px;
   border: 1px solid var(--border);

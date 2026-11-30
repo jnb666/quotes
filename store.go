@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -56,9 +58,23 @@ var migrations = []func(*sql.Tx) error{
 	},
 }
 
+// DefaultDBPath returns the default database location, quotes/quotes.db in
+// the user's config directory (e.g. ~/.config/quotes/quotes.db on Linux).
+func DefaultDBPath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "quotes", "quotes.db"), nil
+}
+
 // OpenStore opens (creating if needed) the database at path and brings its
-// schema up to date. A new database is seeded with DefaultTickers.
+// schema up to date. A new database is seeded with DefaultTickers. Missing
+// parent directories are created.
 func OpenStore(path string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, fmt.Errorf("open store: %w", err)
+	}
 	db, err := sql.Open("sqlite3", "file:"+path+"?_foreign_keys=on&_busy_timeout=5000")
 	if err != nil {
 		return nil, err

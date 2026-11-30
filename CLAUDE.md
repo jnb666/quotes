@@ -10,7 +10,7 @@ Use the standard go toolchain for the core logic.
 - net/http module to provide the web server using REST + JSON endpoints to serve data
 - github.com/FrostBreker/yfinance-api module to fetch market data
 - plain Javascript and CSS for the web front end
-- SQLlite to store user preferences and cache downloaded data via github.com/mattn/go-sqlite3
+- SQLlite to store user preferences (the portfolio) via github.com/mattn/go-sqlite3
 
 ## Project organization
 
@@ -29,14 +29,16 @@ Relative to the project root:
 - `server.go`: `NewServer(store)` is an `http.Handler` serving the JSON API and the front end:
   - `GET /api/quotes` returns current quotes for all portfolio tickers; a failed ticker gets an `error` field instead of failing the whole response.
   - `GET /api/history/{symbol}?range=R` returns prices for chart range `R` (default `1mo`). It only accepts tickers in the portfolio.
+  - `GET /api/search?q=Q` returns up to 8 `SearchResult`s for the add-ticker autocomplete.
   - `GET /api/portfolio` lists the symbols. `POST /api/portfolio` with `{"symbol":"AAPL"}` adds one, after checking that Yahoo returns a quote for it, and responds with that quote. `DELETE /api/portfolio/{symbol}` removes one.
-  - `Server.Quote` and `Server.History` default to `GetQuote` / `GetHistory`. Tests swap in fakes (see `newTestServer` in `server_test.go`) so the API can be tested offline.
+  - `Server.Quote`, `Server.History` and `Server.Search` default to the package functions `GetQuote`, `GetHistory` and `Search`. Tests swap in fakes (see `newTestServer` in `server_test.go`) so the API can be tested offline.
 - `/assets` is embedded into the binary with `//go:embed`, so asset changes need a rebuild. The front end is a single page in `assets/app.js`, and the chart is hand-drawn SVG (no JS libraries).
-- `cmd/quotes`: flags `-addr` (default `localhost:8080`) and `-db` (default `quotes.db` in the current directory). Caching downloaded data in SQLite is not implemented yet.
+- `cmd/quotes`: flags `-addr` (default `localhost:8080`) and `-db` (default `DefaultDBPath()`, i.e. `quotes/quotes.db` under `os.UserConfigDir()`; `OpenStore` creates missing directories). Market data is fetched live on each request, not cached; performance has been fine without it.
 - `github.com/mattn/go-sqlite3` uses cgo, so building needs a C compiler.
 
 Library quirks:
 - The yfinance client shares cookie/crumb state without locking, so every call goes through `yahooMu`. Don't call the library directly.
+- The library has no search function. `Search` calls Yahoo's `/v1/finance/search` endpoint itself, through the library's exported `Client.Get` so Yahoo's cookie and crumb are handled.
 - `FetchHistoricalData` returns a map keyed by local-time date strings. `GetHistory` parses the keys back into `time.Time`, drops points with no close (e.g. the current partial bar) and sorts by time.
 
 ## Commands

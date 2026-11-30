@@ -14,7 +14,11 @@
   <main>
     <section class="panel" id="list-panel">
       <form id="add-form" autocomplete="off">
-        <input id="add-symbol" type="text" placeholder="Add ticker, e.g. AAPL, ^FTSE, EURUSD=X" aria-label="Ticker symbol" maxlength="20" required>
+        <div class="combo">
+          <input id="add-symbol" type="text" placeholder="Add ticker: search by symbol or name" aria-label="Ticker symbol or name"
+                 maxlength="50" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+          <ul id="suggestions" role="listbox" hidden></ul>
+        </div>
         <button type="submit">Add</button>
       </form>
       <div id="add-error" class="error-msg" hidden></div>

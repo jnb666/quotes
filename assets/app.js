@@ -72,13 +72,17 @@ function syncSelection() {
   }
 }
 
+// addTicker adds the highlighted suggestion if there is one, otherwise the
+// text typed in the input as a symbol.
 async function addTicker(ev) {
   ev.preventDefault();
   const input = $("#add-symbol");
   const button = $("#add-form button");
   const errBox = $("#add-error");
-  const symbol = input.value.trim();
+  const active = suggest.items[suggest.active];
+  const symbol = active ? active.symbol : input.value.trim();
   if (!symbol) return;
+  hideSuggestions();
   errBox.hidden = true;
   button.disabled = true;
   try {
@@ -93,6 +97,109 @@ async function addTicker(ev) {
   } finally {
     button.disabled = false;
     input.focus();
+  }
+}
+
+// ---- symbol search autocomplete ----
+
+const suggest = {
+  items: [],    // current SearchResults
+  active: -1,   // index of highlighted item, -1 for none
+  timer: null,
+  seq: 0,       // sequence number of the latest search request
+};
+
+function onSearchInput() {
+  clearTimeout(suggest.timer);
+  const q = $("#add-symbol").value.trim();
+  if (!q) {
+    hideSuggestions();
+    return;
+  }
+  suggest.timer = setTimeout(() => runSearch(q), 250);
+}
+
+async function runSearch(q) {
+  const seq = ++suggest.seq;
+  let results;
+  try {
+    results = await getJSON("/api/search?q=" + encodeURIComponent(q));
+  } catch {
+    results = null; // search is a convenience; the user can still type a symbol
+  }
+  // Ignore stale responses and ones that arrive after the input was cleared.
+  if (seq !== suggest.seq || $("#add-symbol").value.trim() !== q) return;
+  showSuggestions(results);
+}
+
+function showSuggestions(results) {
+  suggest.items = results || [];
+  suggest.active = -1;
+  const list = $("#suggestions");
+  list.replaceChildren();
+  if (results === null || !results.length) {
+    const li = document.createElement("li");
+    li.className = "none";
+    li.textContent = results === null ? "Search unavailable" : "No matches";
+    list.append(li);
+  }
+  const held = new Set(state.quotes.map((r) => r.symbol));
+  suggest.items.forEach((r, i) => {
+    const li = document.createElement("li");
+    li.id = "suggestion-" + i;
+    li.setAttribute("role", "option");
+    const sym = document.createElement("span");
+    sym.className = "sym";
+    sym.textContent = r.symbol;
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.textContent = r.name;
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    meta.textContent = [r.type, r.exchange, held.has(r.symbol) ? "in list" : ""].filter(Boolean).join(" · ");
+    li.append(sym, nm, meta);
+    // mousedown rather than click so the input doesn't lose focus first.
+    li.addEventListener("mousedown", (ev) => {
+      ev.preventDefault();
+      suggest.active = i;
+      $("#add-form").requestSubmit();
+    });
+    list.append(li);
+  });
+  list.hidden = false;
+  $("#add-symbol").setAttribute("aria-expanded", "true");
+}
+
+function hideSuggestions() {
+  clearTimeout(suggest.timer);
+  suggest.seq++;
+  suggest.items = [];
+  suggest.active = -1;
+  $("#suggestions").hidden = true;
+  $("#add-symbol").setAttribute("aria-expanded", "false");
+  $("#add-symbol").removeAttribute("aria-activedescendant");
+}
+
+function setActive(i) {
+  suggest.active = i;
+  for (const li of document.querySelectorAll("#suggestions li[role=option]")) {
+    li.classList.toggle("active", li.id === "suggestion-" + i);
+  }
+  const input = $("#add-symbol");
+  if (i >= 0) input.setAttribute("aria-activedescendant", "suggestion-" + i);
+  else input.removeAttribute("aria-activedescendant");
+}
+
+function onSearchKey(ev) {
+  const n = suggest.items.length;
+  if (ev.key === "Escape") {
+    hideSuggestions();
+  } else if (ev.key === "ArrowDown" && n) {
+    ev.preventDefault();
+    setActive((suggest.active + 1) % n);
+  } else if (ev.key === "ArrowUp" && n) {
+    ev.preventDefault();
+    setActive(suggest.active <= 0 ? n - 1 : suggest.active - 1);
   }
 }
 
@@ -369,6 +476,9 @@ window.addEventListener("resize", () => {
 // ---- start ----
 
 $("#add-form").addEventListener("submit", addTicker);
+$("#add-symbol").addEventListener("input", onSearchInput);
+$("#add-symbol").addEventListener("keydown", onSearchKey);
+$("#add-symbol").addEventListener("blur", hideSuggestions);
 $("#d-remove").addEventListener("click", () => state.selected && removeTicker(state.selected));
 renderRangeButtons();
 loadQuotes();

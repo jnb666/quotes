@@ -2,6 +2,7 @@ package quotes
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -32,6 +33,32 @@ func checkTickers(t *testing.T, s *Store, want ...string) {
 func TestStoreDefaults(t *testing.T) {
 	s, _ := openTestStore(t)
 	checkTickers(t, s, DefaultTickers...)
+}
+
+func TestStoreCreatesDir(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a", "b", "test.db")
+	s, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("database not created: %v", err)
+	}
+	checkTickers(t, s, DefaultTickers...)
+}
+
+func TestDefaultDBPath(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "/tmp/xdg-config")
+	t.Setenv("HOME", "/tmp/home")
+	path, err := DefaultDBPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := os.UserConfigDir()
+	if want := filepath.Join(dir, "quotes", "quotes.db"); path != want {
+		t.Errorf("DefaultDBPath() = %q, want %q", path, want)
+	}
 }
 
 func TestStoreAddRemove(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 )
 
@@ -20,19 +21,27 @@ var assets embed.FS
 //	GET    /api/portfolio                 list of portfolio symbols
 //	POST   /api/portfolio                 add a ticker: body {"symbol": "AAPL"}, returns its QuoteResult
 //	DELETE /api/portfolio/{symbol}        remove a ticker
+//	GET    /api/search?q=Q                tickers matching Q, for autocomplete
 type Server struct {
 	store *Store
 	mux   *http.ServeMux
 
-	// Quote and History fetch market data; they default to GetQuote and
-	// GetHistory and can be replaced in tests.
+	// Quote, History and Search fetch market data; they default to GetQuote,
+	// GetHistory and Search and can be replaced in tests.
 	Quote   func(symbol string) (Quote, error)
 	History func(symbol, rng string) ([]Price, error)
+	Search  func(query string, max int) ([]SearchResult, error)
 }
+
+// Limits for /api/search.
+const (
+	maxSearchQuery   = 50
+	maxSearchResults = 8
+)
 
 // NewServer returns a dashboard server for the portfolio held in store.
 func NewServer(store *Store) *Server {
-	s := &Server{store: store, mux: http.NewServeMux(), Quote: GetQuote, History: GetHistory}
+	s := &Server{store: store, mux: http.NewServeMux(), Quote: GetQuote, History: GetHistory, Search: Search}
 	static, err := fs.Sub(assets, "assets")
 	if err != nil {
 		panic(err)
@@ -43,6 +52,7 @@ func NewServer(store *Store) *Server {
 	s.mux.HandleFunc("GET /api/portfolio", s.handlePortfolio)
 	s.mux.HandleFunc("POST /api/portfolio", s.handleAdd)
 	s.mux.HandleFunc("DELETE /api/portfolio/{symbol}", s.handleRemove)
+	s.mux.HandleFunc("GET /api/search", s.handleSearch)
 	return s
 }
 
@@ -163,6 +173,25 @@ func (s *Server) handleRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("removed ticker", "symbol", sym)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" {
+		writeJSON(w, http.StatusOK, []SearchResult{})
+		return
+	}
+	if len(q) > maxSearchQuery {
+		writeError(w, http.StatusBadRequest, "search query too long")
+		return
+	}
+	results, err := s.Search(q, maxSearchResults)
+	if err != nil {
+		slog.Error("search", "query", q, "err", err)
+		writeError(w, http.StatusBadGateway, "symbol search failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, results)
 }
 
 // inPortfolio reports whether sym is in the portfolio, writing an error

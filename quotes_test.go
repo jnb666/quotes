@@ -3,6 +3,7 @@ package quotes
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 )
 
@@ -54,6 +55,32 @@ func TestGetHistory(t *testing.T) {
 	}
 	if _, err := GetHistory("^GSPC", "2w"); err == nil {
 		t.Error("expected error for unsupported range")
+	}
+}
+
+func TestSearch(t *testing.T) {
+	skipNetwork(t)
+	tests := []struct{ query, want string }{
+		{"apple", "AAPL"},    // by name
+		{"msft", "MSFT"},     // by symbol, any case
+		{"s&p 500", "^GSPC"}, // index
+	}
+	for _, tc := range tests {
+		results, err := Search(tc.query, 8)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(results, func(r SearchResult) bool { return r.Symbol == tc.want }) {
+			t.Errorf("search %q: %s not in results %+v", tc.query, tc.want, results)
+		}
+		if len(results) > 8 {
+			t.Errorf("search %q: got %d results, want at most 8", tc.query, len(results))
+		}
+		t.Logf("search %q: %+v", tc.query, results)
+	}
+	results, err := Search("zzqqxxnotarealthing", 8)
+	if err != nil || len(results) != 0 {
+		t.Errorf("search for nonsense = %+v, %v; want no results", results, err)
 	}
 }
 
