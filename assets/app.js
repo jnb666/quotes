@@ -369,6 +369,7 @@ window.addEventListener("resize", () => {
 // ---- start ----
 
 $("#add-form").addEventListener("submit", addTicker);
+$("#d-remove").addEventListener("click", () => state.selected && removeTicker(state.selected));
 renderRangeButtons();
 loadQuotes();
 setInterval(loadQuotes, REFRESH_MS);
