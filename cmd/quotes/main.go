@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"os"
 
-	"quotes"
+	"github.com/jnb666/quotes"
 )
 
 func main() {

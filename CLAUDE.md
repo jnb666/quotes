@@ -2,7 +2,7 @@
 
 ## Project overview
 
-Module `quotes` is a go package to retrieve market data from finance.yahoo.com. It provides a web based dashboard to monitor the status of a portfolio of tickers. This should provide a list of tickers with current price, change since last close and description. Selecting a given ticker opens the details pane with a chart of recent prices and additional information about the stock, index etc. The user will have the option to add or delete new tickers via the web interface.
+Module `github.com/jnb666/quotes` (package `quotes`) is a go package to retrieve market data from finance.yahoo.com. It provides a web based dashboard to monitor the status of a portfolio of tickers. This should provide a list of tickers with current price, change since last close and description. Selecting a given ticker opens the details pane with a chart of recent prices and additional information about the stock, index etc. The user will have the option to add or delete new tickers via the web interface.
 
 ## Tech stack
 

@@ -1,4 +1,4 @@
-module quotes
+module github.com/jnb666/quotes
 
 go 1.27.4
 

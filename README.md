@@ -16,13 +16,11 @@ A small web dashboard for keeping an eye on a portfolio of stocks, indices, curr
 ## Install and run
 
 ```sh
-git clone https://github.com/jnb666/quotes.git
-cd quotes
-go install ./cmd/quotes
+go install github.com/jnb666/quotes/cmd/quotes@latest
 quotes
 ```
 
-Then open http://localhost:8080. To run without installing, use `go run ./cmd/quotes`.
+Then open http://localhost:8080. From a clone of this repository you can also run it with `go run ./cmd/quotes`.
 
 ### Options
 
