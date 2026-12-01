@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://v3.wails.io/schemas/wails.v3.json
+# Wails build config (Wake, experimental in v3.1). Needs WAILS_EXP_USE_WAKE=1.
+version: 3
+project:
+  name: quotes
+  product_name: Quotes
+  identifier: com.github.jnb666.quotes
+  version_file: version.go
+  version_symbol: version
+  binary_name: quotes
+  company: jnb666
+  description: Market data dashboard
+  copyright: © 2026 John Banks
+frontend:
+  directory: frontend
+  install: [npm, install]
+  build: [npm, run, build]
+  dev: [npm, run, dev]
+  output: frontend/dist
+  bindings:
+    typescript: false
+    interfaces: false
+build:
+  output: bin

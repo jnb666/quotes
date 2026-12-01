@@ -18,9 +18,6 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// version can be set at build time with -ldflags "-X main.version=...".
-var version = "dev"
-
 func main() {
 	dbPath := flag.String("db", "", "SQLite database holding the portfolio (default quotes/quotes.db in the user config dir)")
 	showVersion := flag.Bool("version", false, "print the version and exit")

@@ -18,9 +18,9 @@ export class Price {
         if (!("time" in $$source)) {
             /**
              * @member
-             * @type {Date}
+             * @type {string}
              */
-            this["time"] = new Date("0001-01-01T00:00:00.000Z");
+            this["time"] = "0001-01-01T00:00:00.000Z";
         }
         if (!("open" in $$source)) {
             /**
@@ -67,11 +67,7 @@ export class Price {
      * @returns {Price}
      */
     static createFrom($$source = {}) {
-        const $$createField0_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("time" in $$parsedSource) {
-            $$parsedSource["time"] = $$createField0_0($$parsedSource["time"]);
-        }
         return new Price(/** @type {Partial<Price>} */($$parsedSource));
     }
 }
@@ -193,9 +189,9 @@ export class Quote {
         if (!("time" in $$source)) {
             /**
              * @member
-             * @type {Date}
+             * @type {string}
              */
-            this["time"] = new Date("0001-01-01T00:00:00.000Z");
+            this["time"] = "0001-01-01T00:00:00.000Z";
         }
 
         Object.assign(this, $$source);
@@ -207,11 +203,7 @@ export class Quote {
      * @returns {Quote}
      */
     static createFrom($$source = {}) {
-        const $$createField15_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("time" in $$parsedSource) {
-            $$parsedSource["time"] = $$createField15_0($$parsedSource["time"]);
-        }
         return new Quote(/** @type {Partial<Quote>} */($$parsedSource));
     }
 }

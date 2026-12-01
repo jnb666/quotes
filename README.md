@@ -25,19 +25,30 @@ The app is built with [Wails v3](https://v3.wails.io/), which runs the HTML/Java
 Install the `wails3` CLI and check the other requirements with:
 
 ```sh
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 wails3 doctor
 ```
 
-On Debian/Ubuntu the webview packages are `libgtk-4-dev` and `libwebkitgtk-6.0-dev`. Then build and run:
+On Debian/Ubuntu the webview packages are `libgtk-4-dev` and `libwebkitgtk-6.0-dev`. The build uses Wails' new Wake build engine, which is still experimental in Wails v3.1, so it has to be switched on with `WAILS_EXP_USE_WAKE`. Then build and run:
 
 ```sh
+export WAILS_EXP_USE_WAKE=1
 cd desktop
 wails3 build
 bin/quotes
 ```
 
-`wails3 package` builds an installable package for the current OS, and `wails3 dev` runs the app with live reload of the front end.
+`wails3 dev` runs the app with live reload of the front end.
+
+### Cross-compiling
+
+With cgo turned off, Wails v3.1 uses its experimental pure-Go backends on Linux and macOS, so you can build for all three platforms from any of them, with no C compiler and no webview development packages:
+
+```sh
+CGO_ENABLED=0 wails3 build --targets linux/amd64,windows/amd64,darwin/arm64
+```
+
+The builds go in `desktop/bin/<os>-<arch>/`. The Linux build still needs the GTK 4 and WebKitGTK 6 libraries installed to run.
 
 ### Options
 
@@ -53,7 +64,7 @@ The user config dir is `~/.config` on Linux (or `$XDG_CONFIG_HOME`), `~/Library/
 ```sh
 go test            # all tests, including ones that call Yahoo Finance
 go test -short     # offline tests only
-staticcheck ./...  # needs desktop/frontend/dist, so run wails3 build first
+staticcheck ./...  # the quotes package; desktop/ is a separate Go module
 ```
 
 The Go side is the `quotes` package in the repository root. Its `Service` type is bound to the front end, and its methods are what `desktop/frontend/src/app.js` calls through the bindings that Wails generates in `desktop/frontend/bindings`. The `desktop/` directory holds the Wails project: `main.go`, the front end and the build configuration.
