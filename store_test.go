@@ -132,6 +132,32 @@ func TestStorePersists(t *testing.T) {
 	checkTickers(t, s3)
 }
 
+func TestStoreSettings(t *testing.T) {
+	s, path := openTestStore(t)
+	check := func(s *Store, key, want string) {
+		t.Helper()
+		got, err := s.Setting(key)
+		if err != nil || got != want {
+			t.Errorf("Setting(%q) = %q, %v; want %q", key, got, err, want)
+		}
+	}
+	check(s, "theme", "")
+	for _, v := range []string{"dark", "light"} {
+		if err := s.SetSetting("theme", v); err != nil {
+			t.Fatal(err)
+		}
+		check(s, "theme", v)
+	}
+	s.Close()
+
+	s2, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	check(s2, "theme", "light")
+}
+
 func TestNormalizeSymbol(t *testing.T) {
 	tests := []struct {
 		in, want string

@@ -11,8 +11,22 @@
   --down: #c9372c;
   color-scheme: light;
 }
+/* Dark theme: when chosen, or for "system" (no data-theme) when the system prefers it. */
+:root[data-theme="dark"] {
+  --bg: #111418;
+  --panel: #1a1e24;
+  --text: #e6e8eb;
+  --muted: #8b939f;
+  --border: #2c323a;
+  --hover: #222831;
+  --selected: #1f2d45;
+  --accent: #6c9cf0;
+  --up: #3fb68b;
+  --down: #ef6a5e;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #111418;
     --panel: #1a1e24;
     --text: #e6e8eb;
@@ -36,6 +50,16 @@ body {
   color: var(--text);
 }
 header { display: flex; align-items: baseline; gap: 16px; padding: 16px 0; }
+.theme-picker { margin-left: auto; color: var(--muted); font-size: 13px; }
+.theme-picker select {
+  font: inherit;
+  margin-left: 6px;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
 h1 { font-size: 20px; margin: 0; }
 h2 { font-size: 18px; margin: 0; }
 .muted { color: var(--muted); }
@@ -164,7 +188,19 @@ td.error { color: var(--down); }
   margin: 16px 0 8px;
 }
 .toolbar-right { display: flex; align-items: center; gap: 12px; }
-#csv-link { color: var(--accent); font-size: 13px; }
+#csv-actions { display: flex; gap: 6px; }
+#csv-actions button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+#csv-actions button:hover { border-color: var(--accent); }
+#csv-actions button:disabled { opacity: 0.6; cursor: wait; }
 #ranges, #views { display: flex; gap: 4px; flex-wrap: wrap; }
 #ranges button, #views button {
   font: inherit;
