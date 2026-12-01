@@ -9,8 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
+	"github.com/mattn/go-sqlite3"
 )
 
 // DefaultTickers is the portfolio a new database starts with.
@@ -76,8 +75,7 @@ func OpenStore(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("open store: %w", err)
 	}
-	// A plain path rather than a file: URI, so Windows paths work as is.
-	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite3", "file:"+path+"?_foreign_keys=on&_busy_timeout=5000")
 	if err != nil {
 		return nil, err
 	}
@@ -155,8 +153,8 @@ func (s *Store) AddTicker(sym string) error {
 	}
 	_, err = s.db.Exec(`INSERT INTO portfolio (symbol, position)
 		VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM portfolio))`, sym)
-	var serr *sqlite.Error
-	if errors.As(err, &serr) && serr.Code() == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY {
+	var serr sqlite3.Error
+	if errors.As(err, &serr) && serr.ExtendedCode == sqlite3.ErrConstraintPrimaryKey {
 		return fmt.Errorf("%w: %s", ErrExists, sym)
 	}
 	return err

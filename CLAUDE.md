@@ -10,8 +10,7 @@ Use the standard go toolchain for the core logic.
 - net/http module to provide the web server using REST + JSON endpoints to serve data
 - github.com/FrostBreker/yfinance-api module to fetch market data
 - plain Javascript and CSS for the web front end
-- SQLite to store user preferences (the portfolio) via modernc.org/sqlite (pure Go, no cgo)
-- github.com/pkg/browser to open the dashboard in the default browser
+- SQLlite to store user preferences (the portfolio) via github.com/mattn/go-sqlite3
 
 ## Project organization
 
@@ -19,7 +18,6 @@ Relative to the project root:
 - /       		: main quotes module and unit tests
 - /cmd/quotes	: web server main app
 - /assets 		: static files (HTML, JS etc.)
-- /build.sh		: cross-compiles release archives into /dist (git-ignored)
 
 ## Architecture
 
@@ -36,9 +34,8 @@ Relative to the project root:
   - `GET /api/portfolio` lists the symbols. `POST /api/portfolio` with `{"symbol":"AAPL"}` adds one, after checking that Yahoo returns a quote for it, and responds with that quote. `DELETE /api/portfolio/{symbol}` removes one.
   - `Server.Quote`, `Server.History` and `Server.Search` default to the package functions `GetQuote`, `GetHistory` and `Search`. Tests swap in fakes (see `newTestServer` in `server_test.go`) so the API can be tested offline.
 - `/assets` is embedded into the binary with `//go:embed`, so asset changes need a rebuild. The front end is a single page in `assets/app.js`, and the chart is hand-drawn SVG (no JS libraries). The details pane toggles between the chart and the daily table; the range buttons apply to both.
-- `cmd/quotes`: flags `-addr` (default `localhost:8080`), `-db` (default `DefaultDBPath()`, i.e. `quotes/quotes.db` under `os.UserConfigDir()`; `OpenStore` creates missing directories), `-headless` and `-version`. It listens first, then opens the dashboard URL in the default browser unless `-headless` is set (a failure to open is only a warning). `main.version` is set by `build.sh` via `-ldflags -X`. Market data is fetched live on each request, not cached; performance has been fine without it.
-- The SQLite driver is `modernc.org/sqlite` (driver name `sqlite`, pragmas set with `_pragma=` in the DSN), so builds use `CGO_ENABLED=0` and cross-compile without C toolchains. The DSN is a plain path, not a `file:` URI, so Windows paths work.
-- `build.sh [VERSION]` builds `linux/amd64`, `darwin/arm64` (named `macos`) and `windows/amd64` archives plus a checksums file into `dist/`. VERSION defaults to `git describe --tags --always --dirty`. Publishing is done separately with `gh release create`.
+- `cmd/quotes`: flags `-addr` (default `localhost:8080`) and `-db` (default `DefaultDBPath()`, i.e. `quotes/quotes.db` under `os.UserConfigDir()`; `OpenStore` creates missing directories). Market data is fetched live on each request, not cached; performance has been fine without it.
+- `github.com/mattn/go-sqlite3` uses cgo, so building needs a C compiler.
 
 Library quirks:
 - The yfinance client shares cookie/crumb state without locking, so every call goes through `yahooMu`. Don't call the library directly.
@@ -53,7 +50,6 @@ Library quirks:
 - Vet: `staticcheck ./...`
 - Format: `gofmt -w .`
 - Check JS syntax: `node --check assets/app.js`
-- Release archives: `./build.sh v1.2.3`
 
 ## Development process
 

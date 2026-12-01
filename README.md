@@ -9,33 +9,26 @@ A small web dashboard for keeping an eye on a portfolio of stocks, indices, curr
 - The portfolio is saved in a local SQLite database
 - Follows the system light / dark theme
 
+## Requirements
+
+- Go 1.27 or later
+- A C compiler (e.g. gcc), since the SQLite driver uses cgo
+
 ## Install and run
-
-### From a release
-
-Download the archive for your system from the [releases page](https://github.com/jnb666/quotes/releases): Linux (amd64), macOS (Apple silicon) or Windows (amd64). Extract it and run `quotes` (`quotes.exe` on Windows). The dashboard opens in your default browser.
-
-The binaries aren't signed. On macOS, if it is blocked as coming from an unidentified developer, run `xattr -d com.apple.quarantine quotes` once. On Windows, choose "More info" then "Run anyway" if SmartScreen warns about it.
-
-### From source
-
-Needs Go 1.27 or later (no C compiler is required):
 
 ```sh
 go install github.com/jnb666/quotes/cmd/quotes@latest
 quotes
 ```
 
-From a clone of this repository you can also run it with `go run ./cmd/quotes`.
+Then open http://localhost:8080. From a clone of this repository you can also run it with `go run ./cmd/quotes`.
 
 ### Options
 
-| Flag        | Default          | Description                            |
-|-------------|------------------|----------------------------------------|
-| `-addr`     | `localhost:8080` | Address the web server listens on      |
-| `-db`       | `quotes/quotes.db` in the user config dir | SQLite database holding the portfolio |
-| `-headless` | off              | Just run the server; don't open the dashboard in a browser. Browse to http://localhost:8080 yourself |
-| `-version`  |                  | Print the version and exit             |
+| Flag    | Default          | Description                            |
+|---------|------------------|----------------------------------------|
+| `-addr` | `localhost:8080` | Address the web server listens on      |
+| `-db`   | `quotes/quotes.db` in the user config dir | SQLite database holding the portfolio |
 
 The user config dir is `~/.config` on Linux (or `$XDG_CONFIG_HOME`), `~/Library/Application Support` on macOS and `%AppData%` on Windows. A new database starts with the S&P 500 (`^GSPC`).
 
@@ -64,16 +57,6 @@ staticcheck ./...
 ```
 
 The front end files in `assets/` are embedded in the binary, so rebuild after changing them.
-
-### Releases
-
-`build.sh` cross-compiles release archives for Linux/amd64, macOS/arm64 and Windows/amd64 into `dist/`, with a checksums file. To publish a release with the [GitHub CLI](https://cli.github.com):
-
-```sh
-git tag v1.0.0 && git push origin v1.0.0
-./build.sh v1.0.0
-gh release create v1.0.0 dist/* --generate-notes
-```
 
 ## Notes
 
