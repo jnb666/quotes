@@ -1,11 +1,13 @@
-"use strict";
+// Quotes dashboard front end. Market data and the portfolio come from the Go
+// quotes.Service through the bindings Wails generates in ../bindings.
+import { Service } from "../bindings/github.com/jnb666/quotes";
 
 const REFRESH_MS = 60_000;
 const RANGES = ["1d", "5d", "1mo", "3mo", "6mo", "1y", "5y"];
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const state = {
-  quotes: [],       // results from /api/quotes
+  quotes: [],       // results from Service.Quotes
   selected: null,   // selected symbol
   range: "1mo",
   view: "chart",    // "chart" or "table"
@@ -30,26 +32,11 @@ function dirClass(v) {
   return v > 0 ? "up" : v < 0 ? "down" : "";
 }
 
-// api sends a request and returns the decoded JSON body (null for 204 No Content).
-async function api(method, url, body) {
-  const opts = { method };
-  if (body !== undefined) {
-    opts.headers = { "Content-Type": "application/json" };
-    opts.body = JSON.stringify(body);
-  }
-  const resp = await fetch(url, opts);
-  const data = resp.status === 204 ? null : await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error((data && data.error) || resp.statusText);
-  return data;
-}
-
-const getJSON = (url) => api("GET", url);
-
 // ---- ticker list ----
 
 async function loadQuotes() {
   try {
-    state.quotes = await getJSON("/api/quotes");
+    state.quotes = await Service.Quotes();
     $("#updated").textContent = "Updated " + new Date().toLocaleTimeString();
   } catch (err) {
     $("#updated").textContent = "Update failed: " + err.message;
@@ -88,7 +75,7 @@ async function addTicker(ev) {
   errBox.hidden = true;
   button.disabled = true;
   try {
-    const result = await api("POST", "/api/portfolio", { symbol });
+    const result = await Service.Add(symbol);
     state.quotes.push(result);
     input.value = "";
     renderList();
@@ -125,7 +112,7 @@ async function runSearch(q) {
   const seq = ++suggest.seq;
   let results;
   try {
-    results = await getJSON("/api/search?q=" + encodeURIComponent(q));
+    results = await Service.Search(q);
   } catch {
     results = null; // search is a convenience; the user can still type a symbol
   }
@@ -207,7 +194,7 @@ function onSearchKey(ev) {
 
 async function removeTicker(symbol) {
   try {
-    await api("DELETE", `/api/portfolio/${encodeURIComponent(symbol)}`);
+    await Service.Remove(symbol);
   } catch (err) {
     $("#updated").textContent = `Failed to remove ${symbol}: ${err.message}`;
     return;
@@ -338,7 +325,7 @@ function setView(view) {
   }
   $("#chart").hidden = view !== "chart";
   $("#ohlc").hidden = view !== "table";
-  $("#csv-link").hidden = view !== "table";
+  $("#csv-actions").hidden = view !== "table";
   if (view !== "chart") lastDrawn = null;
   if (state.selected) loadHistory();
 }
@@ -350,26 +337,35 @@ let historySeq = 0;
 async function loadHistory() {
   const seq = ++historySeq;
   const { selected: symbol, range, view } = state;
-  const sym = encodeURIComponent(symbol);
   const show = view === "table" ? tableMessage : chartMessage;
-  if (view === "table") {
-    const link = $("#csv-link");
-    link.href = `/api/daily/${sym}?range=${range}&format=csv`;
-    link.download = `${symbol}-${range}.csv`;
-  }
   show("Loading…");
   try {
-    const url = view === "table" ? `/api/daily/${sym}?range=${range}` : `/api/history/${sym}?range=${range}`;
-    const data = await getJSON(url);
+    const prices = await (view === "table" ? Service.Daily(symbol, range) : Service.History(symbol, range));
     if (seq !== historySeq) return; // a newer request superseded this one
-    if (view === "table") drawTable(data.prices);
-    else drawChart(data.prices, range);
+    if (view === "table") drawTable(prices || []);
+    else drawChart(prices || [], range);
   } catch (err) {
     if (seq === historySeq) show("Failed to load prices: " + err.message);
   }
 }
 
 // ---- daily price table ----
+
+// exportCSV writes the daily prices for the selected ticker and range to a
+// CSV file: opened in the default app for CSV files if open is true, otherwise
+// saved where the user picks in a native save dialog.
+async function exportCSV(open) {
+  const buttons = document.querySelectorAll("#csv-actions button");
+  for (const b of buttons) b.disabled = true;
+  try {
+    const path = await (open ? Service.OpenCSV : Service.SaveCSV)(state.selected, state.range);
+    if (path) $("#updated").textContent = (open ? "Opened " : "Saved ") + path;
+  } catch (err) {
+    $("#updated").textContent = (open ? "Open" : "Save") + " failed: " + err.message;
+  } finally {
+    for (const b of buttons) b.disabled = false;
+  }
+}
 
 function tableMessage(text) {
   const div = document.createElement("div");
@@ -544,13 +540,46 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => lastDrawn && drawChart(lastDrawn.prices, lastDrawn.range), 150);
 });
 
+// ---- theme ----
+
+// applyTheme sets the colour theme: "light" or "dark", or "system" to follow
+// the system preference. The chart is redrawn as its colours come from CSS.
+function applyTheme(theme) {
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
+  $("#theme").value = theme;
+  if (lastDrawn) drawChart(lastDrawn.prices, lastDrawn.range);
+}
+
+async function loadTheme() {
+  try {
+    applyTheme(await Service.Theme());
+  } catch (err) {
+    console.error("load theme:", err);
+  }
+}
+
+async function changeTheme() {
+  const theme = $("#theme").value;
+  applyTheme(theme);
+  try {
+    await Service.SetTheme(theme);
+  } catch (err) {
+    $("#updated").textContent = "Failed to save theme: " + err.message;
+  }
+}
+
 // ---- start ----
 
 $("#add-form").addEventListener("submit", addTicker);
 $("#add-symbol").addEventListener("input", onSearchInput);
 $("#add-symbol").addEventListener("keydown", onSearchKey);
 $("#add-symbol").addEventListener("blur", hideSuggestions);
+$("#csv-open").addEventListener("click", () => exportCSV(true));
+$("#csv-save").addEventListener("click", () => exportCSV(false));
 $("#d-remove").addEventListener("click", () => state.selected && removeTicker(state.selected));
+$("#theme").addEventListener("change", changeTheme);
+loadTheme();
 renderRangeButtons();
 for (const b of document.querySelectorAll("#views button")) {
   b.addEventListener("click", () => setView(b.dataset.view));

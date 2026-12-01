@@ -1,79 +1,55 @@
 # quotes
 
-A small web dashboard for keeping an eye on a portfolio of stocks, indices, currencies and other tickers, using market data from [Yahoo Finance](https://finance.yahoo.com).
+A small desktop dashboard app for keeping an eye on a portfolio of stocks, indices, currencies and other tickers, using market data from [Yahoo Finance](https://finance.yahoo.com).
 
 - A list of your tickers with the current price and change since the last close, refreshed every minute
 - A details pane for the selected ticker with a price chart (1 day to 5 years) and the day's figures: open, high/low, volume, market cap
-- A daily price table (open, high, low, close, volume) for the same ranges, with a link to download it as CSV
+- A daily price table (open, high, low, close, volume) for the same ranges, which you can open in your spreadsheet app or save as a CSV file
 - Add tickers by searching for a company, index or currency by name or symbol (e.g. `apple`, `ftse`, `EURUSD=X`), and remove them from the dashboard
-- The portfolio is saved in a local SQLite database
-- Follows the system light / dark theme
+- Light or dark theme, or follow the system setting
+- The portfolio and settings are saved in a local SQLite database
 
 ## Install and run
 
-### From a release
-
-Download the archive for your system from the [releases page](https://github.com/jnb666/quotes/releases): Linux (amd64), macOS (Apple silicon) or Windows (amd64). Extract it and run `quotes` (`quotes.exe` on Windows). The dashboard opens in your default browser.
-
-The binaries aren't signed. On macOS, if it is blocked as coming from an unidentified developer, run `xattr -d com.apple.quarantine quotes` once. On Windows, choose "More info" then "Run anyway" if SmartScreen warns about it.
+The app is built with [Wails v3](https://v3.wails.io/), which runs the HTML/JavaScript front end in the platform's own webview and calls Go code directly from it.
 
 ### From source
 
-Needs Go 1.27 or later (no C compiler is required):
+You need Go 1.27 or later, npm, the `wails3` CLI and the platform's webview development packages. Install the CLI and check the rest with:
 
 ```sh
-go install github.com/jnb666/quotes/cmd/quotes@latest
-quotes
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+wails3 doctor
 ```
 
-From a clone of this repository you can also run it with `go run ./cmd/quotes`.
+On Debian/Ubuntu the webview packages are `libgtk-4-dev` and `libwebkitgtk-6.0-dev`. Then build and run:
+
+```sh
+cd desktop
+wails3 build
+bin/quotes
+```
+
+`wails3 package` builds an installable package for the current OS, and `wails3 dev` runs the app with live reload of the front end.
 
 ### Options
 
-| Flag        | Default          | Description                            |
-|-------------|------------------|----------------------------------------|
-| `-addr`     | `localhost:8080` | Address the web server listens on      |
-| `-db`       | `quotes/quotes.db` in the user config dir | SQLite database holding the portfolio |
-| `-headless` | off              | Just run the server; don't open the dashboard in a browser. Browse to http://localhost:8080 yourself |
-| `-version`  |                  | Print the version and exit             |
+| Flag       | Default                                    | Description                           |
+|------------|--------------------------------------------|---------------------------------------|
+| `-db`      | `quotes/quotes.db` in the user config dir  | SQLite database holding the portfolio |
+| `-version` |                                            | Print the version and exit            |
 
 The user config dir is `~/.config` on Linux (or `$XDG_CONFIG_HOME`), `~/Library/Application Support` on macOS and `%AppData%` on Windows. A new database starts with the S&P 500 (`^GSPC`).
-
-## API
-
-The dashboard is a plain HTML/JavaScript page using these JSON endpoints:
-
-| Method   | Path                              | Description                                                    |
-|----------|-----------------------------------|----------------------------------------------------------------|
-| `GET`    | `/api/quotes`                     | Current quotes for every ticker in the portfolio               |
-| `GET`    | `/api/history/{symbol}?range=1mo` | Price history; range is one of `1d 5d 1mo 3mo 6mo 1y 5y`       |
-| `GET`    | `/api/daily/{symbol}?range=1mo`   | Daily OHLCV prices; add `&format=csv` to download as CSV       |
-| `GET`    | `/api/portfolio`                  | List of portfolio symbols                                      |
-| `POST`   | `/api/portfolio`                  | Add a ticker, body `{"symbol": "AAPL"}`                        |
-| `DELETE` | `/api/portfolio/{symbol}`         | Remove a ticker                                                |
-| `GET`    | `/api/search?q=apple`             | Up to 8 tickers matching a name or symbol                      |
-
-Symbols in paths must be URL-encoded, e.g. `/api/history/%5EGSPC`.
 
 ## Development
 
 ```sh
 go test            # all tests, including ones that call Yahoo Finance
 go test -short     # offline tests only
-staticcheck ./...
+staticcheck ./...  # needs desktop/frontend/dist, so run wails3 build first
 ```
 
-The front end files in `assets/` are embedded in the binary, so rebuild after changing them.
-
-### Releases
-
-`build.sh` cross-compiles release archives for Linux/amd64, macOS/arm64 and Windows/amd64 into `dist/`, with a checksums file. To publish a release with the [GitHub CLI](https://cli.github.com):
-
-```sh
-git tag v1.0.0 && git push origin v1.0.0
-./build.sh v1.0.0
-gh release create v1.0.0 dist/* --generate-notes
-```
+The Go side is the `quotes` package in the repository root. Its `Service` type is bound to the front end, and its methods are what `desktop/frontend/src/app.js` calls through the bindings that Wails generates in `desktop/frontend/bindings`. The `desktop/` directory holds the Wails project: `main.go`, the front end and the build configuration.
 
 ## Notes
 

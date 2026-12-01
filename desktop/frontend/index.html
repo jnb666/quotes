@@ -4,12 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quotes</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header>
     <h1>Quotes</h1>
     <span id="updated" class="muted"></span>
+    <label class="theme-picker">Theme
+      <select id="theme">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
   </header>
   <main>
     <section class="panel" id="list-panel">
@@ -45,7 +52,10 @@
       <div class="toolbar">
         <div id="ranges" role="group" aria-label="Range"></div>
         <div class="toolbar-right">
-          <a id="csv-link" href="#" download hidden>Download CSV</a>
+          <div id="csv-actions" hidden>
+            <button id="csv-open" type="button" title="Open the daily prices in your spreadsheet app">Open CSV</button>
+            <button id="csv-save" type="button" title="Save the daily prices as a CSV file">Save CSV…</button>
+          </div>
           <div id="views" role="group" aria-label="View">
             <button type="button" data-view="chart">Chart</button>
             <button type="button" data-view="table">Daily table</button>
@@ -57,6 +67,6 @@
       <dl id="d-stats"></dl>
     </section>
   </main>
-  <script src="app.js"></script>
+  <script type="module" src="/src/app.js"></script>
 </body>
 </html>

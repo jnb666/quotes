@@ -1,8 +1,6 @@
 package quotes
 
 import (
-	"encoding/json"
-	"net/http"
 	"slices"
 	"testing"
 )
@@ -84,35 +82,24 @@ func TestSearch(t *testing.T) {
 	}
 }
 
-func TestServerAPI(t *testing.T) {
+func TestServiceLive(t *testing.T) {
 	skipNetwork(t)
 	store, _ := openTestStore(t)
-	s := NewServer(store)
+	s := NewService(store)
 
-	w := request(t, s, "GET", "/api/quotes", "")
-	if w.Code != http.StatusOK {
-		t.Fatalf("quotes: status %d: %s", w.Code, w.Body)
-	}
-	var quotes []QuoteResult
-	if err := json.Unmarshal(w.Body.Bytes(), &quotes); err != nil {
+	quotes, err := s.Quotes()
+	if err != nil {
 		t.Fatal(err)
 	}
 	if len(quotes) != 1 || quotes[0].Quote == nil || quotes[0].Quote.Price <= 0 {
-		t.Fatalf("quotes: unexpected response %s", w.Body)
+		t.Fatalf("quotes: unexpected result %+v", quotes)
 	}
 
-	w = request(t, s, "GET", "/api/history/"+gspc+"?range=1mo", "")
-	if w.Code != http.StatusOK {
-		t.Fatalf("history: status %d: %s", w.Code, w.Body)
-	}
-	var hist struct {
-		Symbol string
-		Prices []Price
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &hist); err != nil {
+	prices, err := s.History("^GSPC", "1mo")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if hist.Symbol != "^GSPC" || len(hist.Prices) < 10 {
-		t.Fatalf("history: got symbol %q with %d prices", hist.Symbol, len(hist.Prices))
+	if len(prices) < 10 {
+		t.Fatalf("history: got %d prices", len(prices))
 	}
 }

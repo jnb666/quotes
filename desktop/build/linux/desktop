@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Quotes
+Comment=Market data dashboard
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/quotes %u
+Terminal=false
+Type=Application
+Icon=quotes
+Categories=Utility;
+StartupWMClass=quotes
+
+ 

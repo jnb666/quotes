@@ -33,7 +33,7 @@ func NormalizeSymbol(sym string) (string, error) {
 	return sym, nil
 }
 
-// Store persists the portfolio in a SQLite database.
+// Store persists the portfolio and user settings in a SQLite database.
 type Store struct {
 	db *sql.DB
 }
@@ -56,6 +56,13 @@ var migrations = []func(*sql.Tx) error{
 			}
 		}
 		return nil
+	},
+	func(tx *sql.Tx) error {
+		_, err := tx.Exec(`CREATE TABLE settings (
+			key   TEXT PRIMARY KEY,
+			value TEXT NOT NULL
+		)`)
+		return err
 	},
 }
 
@@ -175,4 +182,21 @@ func (s *Store) RemoveTicker(sym string) error {
 		return fmt.Errorf("%w: %s", ErrNotFound, sym)
 	}
 	return nil
+}
+
+// Setting returns the value of a user setting, or "" if it has not been set.
+func (s *Store) Setting(key string) (string, error) {
+	var value string
+	err := s.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return value, err
+}
+
+// SetSetting sets a user setting.
+func (s *Store) SetSetting(key, value string) error {
+	_, err := s.db.Exec(`INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
 }
