@@ -11,8 +11,7 @@ A small web dashboard for keeping an eye on a portfolio of stocks, indices, curr
 
 ## Requirements
 
-- Go 1.27 or later
-- A C compiler (e.g. gcc), since the SQLite driver uses cgo
+- [Go 1.26 or later](https://go.dev/dl) 
 
 ## Install and run
 

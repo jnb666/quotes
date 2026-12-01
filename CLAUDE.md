@@ -10,7 +10,7 @@ Use the standard go toolchain for the core logic.
 - net/http module to provide the web server using REST + JSON endpoints to serve data
 - github.com/FrostBreker/yfinance-api module to fetch market data
 - plain Javascript and CSS for the web front end
-- SQLlite to store user preferences (the portfolio) via github.com/mattn/go-sqlite3
+- SQLlite to store user preferences (the portfolio) via modernc.org/sqlite/lib (no CGO)
 
 ## Project organization
 
@@ -22,10 +22,12 @@ Relative to the project root:
 ## Architecture
 
 - `quotes.go`: `GetQuote` and `GetHistory` wrap the yfinance library and return the package's own `Quote` / `Price` types. `Ranges` maps each supported chart range to its default sample interval; `GetHistory(symbol, rng, interval)` uses that when `interval` is empty.
+
 - `store.go`: `Store` keeps the portfolio in SQLite (`portfolio` table, ordered by `position`).
   - Schema changes are appended to `migrations`; `PRAGMA user_version` records how many have been applied. Never edit an existing migration.
   - A new database is seeded with `DefaultTickers` (`^GSPC`) in the first migration, so a portfolio the user empties stays empty.
   - `NormalizeSymbol` upper-cases symbols and rejects characters Yahoo never uses.
+
 - `server.go`: `NewServer(store)` is an `http.Handler` serving the JSON API and the front end:
   - `GET /api/quotes` returns current quotes for all portfolio tickers; a failed ticker gets an `error` field instead of failing the whole response.
   - `GET /api/history/{symbol}?range=R` returns prices for chart range `R` (default `1mo`). It only accepts tickers in the portfolio.
@@ -33,9 +35,11 @@ Relative to the project root:
   - `GET /api/search?q=Q` returns up to 8 `SearchResult`s for the add-ticker autocomplete.
   - `GET /api/portfolio` lists the symbols. `POST /api/portfolio` with `{"symbol":"AAPL"}` adds one, after checking that Yahoo returns a quote for it, and responds with that quote. `DELETE /api/portfolio/{symbol}` removes one.
   - `Server.Quote`, `Server.History` and `Server.Search` default to the package functions `GetQuote`, `GetHistory` and `Search`. Tests swap in fakes (see `newTestServer` in `server_test.go`) so the API can be tested offline.
+
 - `/assets` is embedded into the binary with `//go:embed`, so asset changes need a rebuild. The front end is a single page in `assets/app.js`, and the chart is hand-drawn SVG (no JS libraries). The details pane toggles between the chart and the daily table; the range buttons apply to both.
+
 - `cmd/quotes`: flags `-addr` (default `localhost:8080`) and `-db` (default `DefaultDBPath()`, i.e. `quotes/quotes.db` under `os.UserConfigDir()`; `OpenStore` creates missing directories). Market data is fetched live on each request, not cached; performance has been fine without it.
-- `github.com/mattn/go-sqlite3` uses cgo, so building needs a C compiler.
+
 
 Library quirks:
 - The yfinance client shares cookie/crumb state without locking, so every call goes through `yahooMu`. Don't call the library directly.
@@ -51,6 +55,5 @@ Library quirks:
 - Format: `gofmt -w .`
 - Check JS syntax: `node --check assets/app.js`
 
-## Development process
 
-This is just an initial draft for the app. If more info is needed then ask the user to clarify before proceeding. Keep this file up to data with the current spec as you go.
+
