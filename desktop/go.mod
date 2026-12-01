@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	github.com/jnb666/quotes v0.0.0
 	github.com/wailsapp/wails/v3 v3.1.0
+	golang.org/x/image v0.45.0
 )
 
 require (

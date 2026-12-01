@@ -11,6 +11,7 @@ project:
   company: jnb666
   description: Market data dashboard
   copyright: © 2026 John Banks
+  icon: assets/appicon.png
 frontend:
   directory: frontend
   install: [npm, install]
@@ -22,3 +23,18 @@ frontend:
     interfaces: false
 build:
   output: bin
+  # Pure-Go builds (Wails' experimental purego backend on Linux and macOS),
+  # so every target cross-compiles from any host without a C toolchain.
+  environment:
+    CGO_ENABLED: "0"
+darwin:
+  # Our own Info.plist, without CFBundleIconName, so Finder shows the icon
+  # from icons.icns rather than the stock Wails one in Assets.car.
+  info_plist: assets/darwin/Info.plist
+profiles:
+  # wails3 build all: the app for every supported platform, in bin/<os>-<arch>/.
+  all:
+    targets:
+      linux/amd64: {}
+      darwin/arm64: {}
+      windows/amd64: {}

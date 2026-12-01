@@ -18,6 +18,12 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// The app icon, also used for the packaged app (see wails.yaml). Linux shows
+// it as the window icon.
+//
+//go:embed assets/appicon.png
+var icon []byte
+
 func main() {
 	dbPath := flag.String("db", "", "SQLite database holding the portfolio (default quotes/quotes.db in the user config dir)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -52,6 +58,7 @@ func run(dbPath string) error {
 	app := application.New(application.Options{
 		Name:        "Quotes",
 		Description: "Market data dashboard",
+		Icon:        icon,
 		Services:    []application.Service{application.NewService(svc)},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

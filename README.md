@@ -40,15 +40,15 @@ bin/quotes
 
 `wails3 dev` runs the app with live reload of the front end.
 
-### Cross-compiling
+### Building for every platform
 
-With cgo turned off, Wails v3.1 uses its experimental pure-Go backends on Linux and macOS, so you can build for all three platforms from any of them, with no C compiler and no webview development packages:
+The build turns cgo off, so Wails v3.1 uses its experimental pure-Go backends on Linux and macOS. That means you can build for all three platforms from any of them, with no C compiler and no webview development packages:
 
 ```sh
-CGO_ENABLED=0 wails3 build --targets linux/amd64,windows/amd64,darwin/arm64
+wails3 build all
 ```
 
-The builds go in `desktop/bin/<os>-<arch>/`. The Linux build still needs the GTK 4 and WebKitGTK 6 libraries installed to run.
+The builds go in `desktop/bin/<os>-<arch>/`: Linux (amd64), macOS (Apple silicon, as `quotes.app`) and Windows (amd64). The Linux build still needs the GTK 4 and WebKitGTK 6 libraries installed to run.
 
 ### Options
 
