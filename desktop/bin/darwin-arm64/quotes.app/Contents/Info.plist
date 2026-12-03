@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS Info.plist for Quotes.app, used as is by Wake (darwin.info_plist
+  in wails.yaml) in place of its generated one. It has no CFBundleIconName, so
+  macOS takes the icon from icons.icns (made from assets/appicon.png) instead
+  of the stock Wails icon in the bundled Assets.car.
+  Keep CFBundleShortVersionString in step with version.go (version_test.go
+  checks this).
+-->
+<plist version="1.0">
+	<dict>
+		<key>CFBundleExecutable</key>
+		<string>quotes</string>
+		<key>CFBundleIconFile</key>
+		<string>icons</string>
+		<key>CFBundleIdentifier</key>
+		<string>com.github.jnb666.quotes</string>
+		<key>CFBundleName</key>
+		<string>Quotes</string>
+		<key>CFBundlePackageType</key>
+		<string>APPL</string>
+		<key>CFBundleShortVersionString</key>
+		<string>0.1.0</string>
+		<key>CFBundleVersion</key>
+		<string>1</string>
+		<key>LSMinimumSystemVersion</key>
+		<string>12.0.0</string>
+		<key>NSHighResolutionCapable</key>
+		<string>true</string>
+		<key>NSHumanReadableCopyright</key>
+		<string>© 2026 John Banks</string>
+	</dict>
+</plist>
